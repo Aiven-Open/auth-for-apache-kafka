@@ -73,7 +73,7 @@ compileJava {
 
 ext {
     kafkaVersion = "3.8.0"
-    mockitoVersion = "5.22.0"
+    mockitoVersion = "5.25.0"
     jmhVersion = "1.37"
 }
 
