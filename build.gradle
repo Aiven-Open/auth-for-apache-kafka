@@ -33,8 +33,8 @@ plugins {
     // https://github.com/melix/jmh-gradle-plugin
     id "me.champeau.jmh" version "0.7.3"
 
-    //https://plugins.gradle.org/plugin/com.github.johnrengelman.shadow
-    id 'com.github.johnrengelman.shadow' version '8.1.1'
+    //https://plugins.gradle.org/plugin/com.gradleup.shadow
+    id 'com.gradleup.shadow' version '9.6.1'
 
     //https://plugins.gradle.org/plugin/info.solidsoft.pitest
     id 'info.solidsoft.pitest' version '1.19.0'
@@ -53,12 +53,8 @@ java {
 
 wrapper {
     distributionType = 'ALL'
-    doLast {
-        final String type = wrapper.distributionType.name().toLowerCase(Locale.ENGLISH)
-        final URI sha256Uri = new URI("https://services.gradle.org/distributions/gradle-${wrapper.gradleVersion}-${type}.zip.sha256")
-        final String sha256Sum = new String(sha256Uri.toURL().bytes)
-        wrapper.getPropertiesFile() << "distributionSha256Sum=${sha256Sum}\n"
-        println "Added checksum to wrapper properties"
+    doFirst {
+        distributionSha256Sum = new URI("${distributionUrl}.sha256").toURL().text
     }
 }
 
@@ -120,7 +116,7 @@ processResources {
 }
 
 checkstyle {
-    toolVersion "9.2.1"
+    toolVersion = "9.2.1"
     getConfigDirectory().set(rootProject.file("checkstyle/"))
 }
 
@@ -139,7 +135,7 @@ test {
     useJUnitPlatform()
     testLogging {
         events 'passed', 'failed', 'skipped', 'standardOut', 'standardError'
-        exceptionFormat 'full'
+        exceptionFormat = 'full'
     }
     jvmArgs testJvmArgs
 }
