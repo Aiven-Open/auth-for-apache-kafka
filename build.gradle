@@ -159,6 +159,11 @@ jar {
     }
 }
 
+// Make sure the shadow jar is built (and thus validated) by every `build`.
+tasks.named('assemble') {
+    dependsOn tasks.named('shadowJar')
+}
+
 publishing {
     publications {
         maven(MavenPublication) {
