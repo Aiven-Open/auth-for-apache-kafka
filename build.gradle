@@ -31,7 +31,7 @@ plugins {
     id "maven-publish"
 
     // https://github.com/melix/jmh-gradle-plugin
-    id "me.champeau.jmh" version "0.7.3"
+    id "me.champeau.jmh" version "0.7.4"
 
     //https://plugins.gradle.org/plugin/com.gradleup.shadow
     id 'com.gradleup.shadow' version '9.6.1'
