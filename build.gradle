@@ -100,7 +100,7 @@ dependencies {
     testImplementation "org.hamcrest:hamcrest-library:3.0"
 
     testImplementation "org.assertj:assertj-core:3.27.7"
-    testImplementation 'org.awaitility:awaitility:4.3.0'
+    testImplementation 'org.awaitility:awaitility:4.4.1'
 
     jmh "org.apache.kafka:kafka_2.12:${kafkaVersion}"
     jmh "org.apache.kafka:kafka-server-common:${kafkaVersion}"
