@@ -176,4 +176,63 @@ public class AivenAclTest {
                 IllegalArgumentException.class, () -> aclWithHost(bad).validateHost());
         }
     }
+
+    @Test
+    public void testResourcePatternQuotesPrincipalCaptureGroups() {
+        final AivenAcl entry = new AivenAcl(
+            "User",
+            "^tenant-([^/]+)$",
+            "*",
+            "^Read$",
+            null,
+            "^Topic:$1-.*$",
+            null,
+            null,
+            null,
+            false
+        );
+
+        assertTrue(entry.match("User", "tenant-a", "*", AclOperation.READ, "Topic:a-ok"));
+        assertFalse(entry.match("User", "tenant-a", "*", AclOperation.READ, "Topic:b-ok"));
+        // Regex metacharacters in the principal must not widen the resource pattern
+        assertFalse(entry.match("User", "tenant-a|.*", "*", AclOperation.READ, "Topic:other-secret"));
+        assertFalse(entry.match("User", "tenant-.*", "*", AclOperation.READ, "Topic:other-secret"));
+    }
+
+    @Test
+    public void testResourcePatternQuotesNamedCaptureGroups() {
+        final AivenAcl entry = new AivenAcl(
+            "User",
+            "^CN=p_(?<username>[^/]+)_s$",
+            "*",
+            "^Read$",
+            null,
+            "^Topic:p_${username}_s\\$",
+            null,
+            null,
+            null,
+            false
+        );
+
+        assertTrue(entry.match("User", "CN=p_user1_s", "*", AclOperation.READ, "Topic:p_user1_s"));
+        assertFalse(entry.match("User", "CN=p_a.*_s", "*", AclOperation.READ, "Topic:p_user2_s"));
+    }
+
+    @Test
+    public void testResourcePatternWithInvalidRegexFailsClosed() {
+        final AivenAcl entry = new AivenAcl(
+            "User",
+            "^tenant-(.+)$",
+            "*",
+            "^Read$",
+            null,
+            "^Topic:$1[",
+            null,
+            null,
+            null,
+            false
+        );
+
+        assertFalse(entry.match("User", "tenant-a", "*", AclOperation.READ, "Topic:a"));
+    }
 }

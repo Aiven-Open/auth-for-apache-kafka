@@ -27,6 +27,7 @@ import java.util.Objects;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 import org.apache.kafka.common.acl.AclOperation;
 import org.apache.kafka.common.resource.ResourceType;
@@ -350,9 +351,15 @@ public class AivenAcl {
         if (this.resourceRe != null) {
             return this.resourceRe.matcher(resource).matches();
         } else if (this.resourceRePattern != null && principalBackreference != null) {
-            final String resourceReStr = principalBackreference.replaceAll(this.resourceRePattern);
-            final Pattern resourceRe = Pattern.compile(resourceReStr);
-            return resourceRe.matcher(resource).matches();
+            try {
+                final String resourceReStr = expandResourcePattern(this.resourceRePattern, principalBackreference);
+                final Pattern resourceRe = Pattern.compile(resourceReStr);
+                return resourceRe.matcher(resource).matches();
+            } catch (final PatternSyntaxException e) {
+                LOGGER.warn("Invalid resource pattern '{}' after substituting client principal: {}",
+                    this.resourceRePattern, e.getDescription());
+                return false;
+            }
         } else if (this.resourceLiteral != null) {
             return ResourceLiteralWildcardMatcher.match(this.resourceLiteral, resource)
                 || this.resourceLiteral.equals(resource);
@@ -360,6 +367,80 @@ public class AivenAcl {
             return resource != null && resource.startsWith(this.resourcePrefix);
         }
         return false;
+    }
+
+    private static String expandResourcePattern(final String template, final Matcher matcher) {
+        final StringBuilder resourcePattern = new StringBuilder(template.length());
+        final int length = template.length();
+        int i = 0;
+        while (i < length) {
+            final char c = template.charAt(i);
+            if (c == '\\' && i + 1 < length) {
+                resourcePattern.append(template.charAt(i + 1));
+                i += 2;
+            } else if (c == '$') {
+                final Substitution substitution = substitutionAt(template, i, matcher);
+                if (substitution == null) {
+                    resourcePattern.append(c);
+                    i++;
+                } else {
+                    resourcePattern.append(Pattern.quote(substitution.value()));
+                    i = substitution.end() + 1;
+                }
+            } else {
+                resourcePattern.append(c);
+                i++;
+            }
+        }
+        return resourcePattern.toString();
+    }
+
+    private static Substitution substitutionAt(final String template, final int start, final Matcher matcher) {
+        final int next = start + 1;
+        final int length = template.length();
+        if (next >= length) {
+            return null;
+        }
+        if (template.charAt(next) == '{') {
+            final int close = template.indexOf('}', next + 1);
+            if (close < 0) {
+                return null;
+            }
+            return matchSubstitution(template.substring(next + 1, close), close, matcher);
+        }
+        int j = next;
+        while (j < length && Character.isDigit(template.charAt(j))) {
+            j++;
+        }
+        if (j == next) {
+            return null;
+        }
+        return matchSubstitution(template.substring(next, j), j - 1, matcher);
+    }
+
+    private static Substitution matchSubstitution(final String name, final int end, final Matcher matcher) {
+        final String value = resolveGroup(matcher, name);
+        return value == null ? null : new Substitution(value, end);
+    }
+
+    private record Substitution(String value, int end) {
+    }
+
+    private static String resolveGroup(final Matcher matcher, final String name) {
+        try {
+            if (name.chars().allMatch(Character::isDigit)) {
+                final int group = Integer.parseInt(name);
+                if (group > matcher.groupCount()) {
+                    return null;
+                }
+                final String value = matcher.group(group);
+                return value == null ? "" : value;
+            }
+            final String value = matcher.group(name);
+            return value == null ? "" : value;
+        } catch (final IllegalArgumentException | IndexOutOfBoundsException e) {
+            return null;
+        }
     }
 
     public boolean matchResourceType(final ResourceType resourceType) {
